@@ -28,9 +28,20 @@ CircuitPython firmware for the v2 board. Design notes are in `SPEC.md`.
 
 The default keymap uses macOS modifiers (`COMMAND`, `OPTION`). Change `CMD` and `ALT` in `keymaps.py` for Windows or Linux.
 
+## Verification
+
+Run the host checks from the repository root:
+
+```bash
+uv run --no-project python firmware/tests/test_logic.py
+uv run --no-project python firmware/sim/run.py
+```
+
+`sim/run.py` runs the real firmware modules against ideal matrix, rotary, HID, and OLED models. It exits nonzero on failure. See `sim/README.md`.
+
 ## Limits
 
 - The OLED refresh blocks I2C for about 10 ms and runs at most every 500 ms.
 - CircuitPython HID is 6KRO.
-- Long macros can delay matrix scans. The event queue holds 128 events and resyncs on overflow.
+- Long macros can delay event handling. Scanning continues in the tick ISR; the 128-event queue resyncs on overflow.
 - The OLED is optional. If it is missing or fails to initialize, the pad still works over USB.

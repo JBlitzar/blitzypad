@@ -70,7 +70,7 @@ Notes:
 
 ## 3. Scanning
 
-Use `keypad.KeyMatrix` for a native background scan:
+Use `keypad.KeyMatrix` for native tick-driven scanning:
 
 ```python
 from keypad import KeyMatrix
@@ -85,13 +85,13 @@ matrix = KeyMatrix(
 )
 ```
 
-- `interval=0.001` (1 ms full scan). Drop to 0.0005 if fast encoder turns lose steps.
+- `interval=0.001` (one full scan per 1 kHz supervisor tick). The `keypad` interval is tick-quantized (`interval_ticks = interval * 1024`); values below 0.001 truncate to 0 and still scan once per tick, so 0.0005 does not increase the rate.
 - `debounce_threshold=1` keeps the events raw; debounce per input class in software.
 - Drain `matrix.events` every loop and process events in timestamp order.
 - Feed each A/B transition to the decoder immediately. Do not collapse a batch of events into the final matrix state before decoding, or quadrature states are lost.
 - On `matrix.events.overflowed`, call `matrix.events.clear()` and then `matrix.reset()`, which re-emits presses for contacts that are still closed, then resync the logical state. Log the overflow.
 
-Why native scanning: the encoder contacts are only visible when their row is scanned, so the scan cadence directly limits encoder resolution. `keypad` is native C rather than a Python loop, which removes most per-scan overhead. It is not a hardware ISR, though: scans run from CircuitPython's background-task hook, so a long blocking call (OLED refresh, macro typing, garbage collection) can delay a scan. Keep blocking work short and the queue drained. This is the main reliability difference from a C firmware, and it is a latency risk, not a logic error.
+Why native scanning: the encoder contacts are only visible when their row is scanned, so the scan cadence directly limits encoder resolution. `keypad` is native C rather than a Python loop, which removes most per-scan overhead. On RP2040, `keypad_tick()` runs from the 1 kHz supervisor tick alarm (`supervisor_tick` is called by the alarm callback in `ports/raspberrypi/supervisor/port.c`), not from the VM background-task hook. Scans therefore continue during a blocking I2C transfer such as an OLED refresh. The main loop still cannot process events until the blocking call returns; a 10 ms refresh queues about ten scans, well under the 128-event queue. A long block can delay handling and overflow the queue, which the loop resyncs. It does not stop the scanner.
 
 Debounce:
 
@@ -191,7 +191,7 @@ Null mode maps every input to a no-op. It is useful as a lock state.
   - row 0: mode name;
   - rows 1-2: a 4x2 legend of the eight key labels;
   - row 3: encoder hints (for example `E1 vol   E2 word`).
-- Update only when the mode or a label changes, and at most 2 Hz. A full 128x32 frame over 400 kHz I2C is about 10 ms of blocking transfer. At 10 Hz that stalls the scanner 10 percent of the time and can drop encoder steps. Prefer on-change updates.
+- Update only when the mode or a label changes, and at most 2 Hz. A full 128x32 frame over 400 kHz I2C is about 10 ms of blocking transfer. The tick ISR keeps scanning during the transfer, but the main loop cannot process events until it returns. At 10 Hz that delays handling 10 percent of the time; the 128-event queue absorbs a 10 ms block. Prefer on-change updates.
 - Wrap init and writes in try/except. If the display is missing or fails, log it and run HID-only.
 
 ## 7. Main loop
@@ -264,7 +264,7 @@ CircuitPython with `keypad` (this spec):
 
 - Fastest path. No C toolchain, live REPL, easy keymap edits.
 - Native C scanning with correct diode-orientation support; the scan logic is sound for this board.
-- Latency risk: scans run in the background-task hook, so blocking calls can stretch the interval. The event queue absorbs key transitions but cannot recover a quadrature state that came and went between scans.
+- Latency risk: the 1 kHz tick ISR keeps scanning during blocking calls, but the main loop cannot process events until the call returns. The event queue absorbs short blocks; overflow triggers resync. A quadrature state that changes twice between 1 ms scans is still lost, regardless of blocking.
 - 6KRO HID, no VIA/Vial, garbage collection pauses possible.
 
 QMK on RP2040:
