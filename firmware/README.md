@@ -24,7 +24,7 @@ CircuitPython firmware for the v2 board. Design notes are in `SPEC.md`.
 - Keymap and modes: `keymaps.py`.
 - Encoder direction: `ENC1_SWAP` and `ENC2_SWAP` in `matrix_config.py`.
 - Key debounce: `KEY_DEBOUNCE_MS` in `matrix_config.py`.
-- Detents per step: `STEPS_PER_DETENT` in `matrix_config.py`.
+- Quadrature steps per detent: `STEPS_PER_DETENT` in `matrix_config.py`.
 
 The default keymap uses macOS modifiers (`COMMAND`, `OPTION`). Change `CMD` and `ALT` in `keymaps.py` for Windows or Linux.
 

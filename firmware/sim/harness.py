@@ -1,9 +1,4 @@
-"""Headless system harness for the Blitzypad firmware.
-
-The harness runs the real firmware modules against a virtual clock, ideal
-switch matrix, quadrature rotaries, fake HID devices, and a fake OLED.
-No GUI and no hardware are involved.
-"""
+"""Runs the firmware against a virtual clock and logic-level board model."""
 
 import os
 import sys
@@ -98,7 +93,6 @@ class Sim:
             pass
         finally:
             self.clock.end_ms = None
-        return self
 
 
 def create_sim(display=True):

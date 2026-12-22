@@ -1,9 +1,4 @@
-"""CircuitPython module fakes used by the headless system harness.
-
-The firmware imports these names exactly as it would on the board. The matrix
-model lives in hardware.py; this module adapts it to the keypad API and records
-HID reports and OLED frames for assertions.
-"""
+"""CircuitPython module fakes for the headless harness."""
 
 import sys
 import time
@@ -17,14 +12,6 @@ _installed = False
 class _Dynamic:
     def __getattr__(self, name):
         return name
-
-
-class _Pin:
-    def __init__(self, name):
-        self.name = name
-
-    def __repr__(self):
-        return f"Pin({self.name})"
 
 
 class _Event:
@@ -58,9 +45,6 @@ class _EventQueue:
             return
         self._items.append(event)
 
-    def __len__(self):
-        return len(self._items)
-
 
 class _KeyMatrix:
     def __init__(
@@ -73,23 +57,21 @@ class _KeyMatrix:
         max_events=64,
         debounce_threshold=1,
     ):
-        self.row_pins = tuple(row_pins)
-        self.column_pins = tuple(column_pins)
-        self.columns_to_anodes = columns_to_anodes
+        self.rows = len(tuple(row_pins))
+        self.columns = len(tuple(column_pins))
         self.interval_ms = interval * 1000
         self.debounce_threshold = debounce_threshold
-        self.key_count = len(self.row_pins) * len(self.column_pins)
         self.events = _EventQueue(max_events)
-        self._last = [0] * self.key_count
-        self._count = [0] * self.key_count
+        self._last = [0] * (self.rows * self.columns)
+        self._count = [0] * len(self._last)
         self._last_scan = None
         _sim.world.matrices.append(self)
 
     def reset(self):
         self.events.clear()
         self.events.overflowed = False
-        self._last = [0] * self.key_count
-        self._count = [0] * self.key_count
+        self._last = [0] * len(self._last)
+        self._count = [0] * len(self._count)
         self._last_scan = None
         self.scan(_sim.clock.now_ms)
 
@@ -97,10 +79,9 @@ class _KeyMatrix:
         if self._last_scan is not None and now_ms - self._last_scan < self.interval_ms:
             return
         self._last_scan = now_ms
-        columns = len(self.column_pins)
-        for row in range(len(self.row_pins)):
-            for col in range(columns):
-                index = row * columns + col
+        for row in range(self.rows):
+            for col in range(self.columns):
+                index = row * self.columns + col
                 raw = 1 if _sim.world.connected(row, col) else 0
                 if raw == self._last[index]:
                     self._count[index] = 0
@@ -113,24 +94,14 @@ class _KeyMatrix:
 
 
 class _I2C:
-    def __init__(self, scl, sda, frequency=100000, **kwargs):
-        self.scl = scl
-        self.sda = sda
-        self.frequency = frequency
-
-    def try_lock(self):
-        return True
-
-    def unlock(self):
+    def __init__(self, *args, **kwargs):
         pass
 
 
 class _I2CDisplayBus:
-    def __init__(self, i2c, device_address=0x3C, **kwargs):
+    def __init__(self, *args, **kwargs):
         if not _sim.display_enabled:
             raise OSError("no display")
-        self.i2c = i2c
-        self.device_address = device_address
 
 
 class _Group:
@@ -142,21 +113,14 @@ class _Group:
 
 
 class _Label:
-    def __init__(self, font, text="", color=0xFFFFFF, line_spacing=1.0, scale=1, **kwargs):
-        self.font = font
+    def __init__(self, font, text="", **kwargs):
         self.text = text
-        self.color = color
-        self.line_spacing = line_spacing
-        self.scale = scale
         self.x = 0
         self.y = 0
 
 
 class _Display:
-    def __init__(self, bus, width=128, height=32, **kwargs):
-        self.bus = bus
-        self.width = width
-        self.height = height
+    def __init__(self, *args, **kwargs):
         self.auto_refresh = True
         self.root_group = None
         self.frames = []
@@ -172,46 +136,29 @@ class _Display:
 
 
 class _Keyboard:
-    def __init__(self, devices, **kwargs):
-        self.devices = devices
-        self.pressed = set()
+    def __init__(self, *args, **kwargs):
+        pass
 
     def press(self, *codes):
         for code in codes:
-            self.pressed.add(code)
             _sim.hid.keyboard.append((_sim.clock.ticks_ms(), "press", code))
 
     def release(self, *codes):
         for code in codes:
-            self.pressed.discard(code)
             _sim.hid.keyboard.append((_sim.clock.ticks_ms(), "release", code))
-
-    def release_all(self):
-        self.pressed.clear()
-        _sim.hid.keyboard.append((_sim.clock.ticks_ms(), "release_all"))
-
-    def send(self, *codes):
-        self.press(*codes)
-        self.release_all()
 
 
 class _ConsumerControl:
-    def __init__(self, devices, **kwargs):
-        self.devices = devices
+    def __init__(self, *args, **kwargs):
+        pass
 
     def send(self, code):
         _sim.hid.consumer.append((_sim.clock.ticks_ms(), "send", code))
 
-    def press(self, code):
-        _sim.hid.consumer.append((_sim.clock.ticks_ms(), "press", code))
-
-    def release(self):
-        _sim.hid.consumer.append((_sim.clock.ticks_ms(), "release", None))
-
 
 class _KeyboardLayoutUS:
-    def __init__(self, keyboard):
-        self.keyboard = keyboard
+    def __init__(self, *args, **kwargs):
+        pass
 
     def write(self, text):
         _sim.hid.layout.append((_sim.clock.ticks_ms(), "write", text))
@@ -220,7 +167,6 @@ class _KeyboardLayoutUS:
 class _Device:
     KEYBOARD = object()
     CONSUMER_CONTROL = object()
-    MOUSE = object()
 
 
 def _module(name, **attributes):
@@ -231,15 +177,11 @@ def _module(name, **attributes):
     return module
 
 
-def _keycode():
-    return _Dynamic()
-
-
 def _install_modules():
-    board = _module(
+    _module(
         "board",
         **{
-            name: _Pin(name)
+            name: name
             for name in ("D10", "D9", "D8", "D7", "A0", "A1", "A2", "A3", "SCL", "SDA")
         },
     )
@@ -250,35 +192,26 @@ def _install_modules():
     _module("adafruit_displayio_ssd1306", SSD1306=_Display)
     _module("keypad", Event=_Event, KeyMatrix=_KeyMatrix)
     _module("supervisor", ticks_ms=lambda: _sim.clock.ticks_ms(), ticks_diff=lambda a, b: a - b)
-
-    usb_hid = _module(
+    _module(
         "usb_hid",
         Device=_Device,
         devices=[_Device.KEYBOARD, _Device.CONSUMER_CONTROL],
-    )
-    usb_hid.enable = lambda devices=None, **kwargs: setattr(
-        _sim, "enabled_devices", tuple(devices) if devices is not None else ()
+        enable=lambda devices=None, **kwargs: setattr(
+            _sim, "enabled_devices", tuple(devices) if devices is not None else ()
+        ),
     )
 
     hid = _module("adafruit_hid")
     hid.__path__ = []
-    keyboard = _module("adafruit_hid.keyboard", Keyboard=_Keyboard)
-    layout = _module("adafruit_hid.keyboard_layout_us", KeyboardLayoutUS=_KeyboardLayoutUS)
-    consumer = _module("adafruit_hid.consumer_control", ConsumerControl=_ConsumerControl)
-    keycode = _module("adafruit_hid.keycode", Keycode=_keycode())
-    consumer_code = _module(
-        "adafruit_hid.consumer_control_code", ConsumerControlCode=_keycode()
-    )
-    hid.keyboard = keyboard
-    hid.keyboard_layout_us = layout
-    hid.consumer_control = consumer
-    hid.keycode = keycode
-    hid.consumer_control_code = consumer_code
+    _module("adafruit_hid.keyboard", Keyboard=_Keyboard)
+    _module("adafruit_hid.keyboard_layout_us", KeyboardLayoutUS=_KeyboardLayoutUS)
+    _module("adafruit_hid.consumer_control", ConsumerControl=_ConsumerControl)
+    _module("adafruit_hid.keycode", Keycode=_Dynamic())
+    _module("adafruit_hid.consumer_control_code", ConsumerControlCode=_Dynamic())
 
     display_text = _module("adafruit_display_text")
     display_text.__path__ = []
-    bitmap_label = _module("adafruit_display_text.bitmap_label", Label=_Label)
-    display_text.bitmap_label = bitmap_label
+    _module("adafruit_display_text.bitmap_label", Label=_Label)
 
 
 def install(sim):
@@ -300,6 +233,4 @@ def restore():
 
 
 def _sleep(seconds):
-    if _sim is None:
-        return _original_sleep(seconds)
     _sim.clock.sleep(seconds)

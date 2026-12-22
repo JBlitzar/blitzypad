@@ -85,13 +85,13 @@ matrix = KeyMatrix(
 )
 ```
 
-- `interval=0.001` (one full scan per 1 kHz supervisor tick). The `keypad` interval is tick-quantized (`interval_ticks = interval * 1024`); values below 0.001 truncate to 0 and still scan once per tick, so 0.0005 does not increase the rate.
+- `interval=0.001` (one full scan per 1 kHz supervisor tick). The interval is tick-quantized (`interval * 1024`); values below 0.001 truncate to 0 and still scan once per tick. `0.0005` does not increase the rate.
 - `debounce_threshold=1` keeps the events raw; debounce per input class in software.
 - Drain `matrix.events` every loop and process events in timestamp order.
 - Feed each A/B transition to the decoder immediately. Do not collapse a batch of events into the final matrix state before decoding, or quadrature states are lost.
 - On `matrix.events.overflowed`, call `matrix.events.clear()` and then `matrix.reset()`, which re-emits presses for contacts that are still closed, then resync the logical state. Log the overflow.
 
-Why native scanning: the encoder contacts are only visible when their row is scanned, so the scan cadence directly limits encoder resolution. `keypad` is native C rather than a Python loop, which removes most per-scan overhead. On RP2040, `keypad_tick()` runs from the 1 kHz supervisor tick alarm (`supervisor_tick` is called by the alarm callback in `ports/raspberrypi/supervisor/port.c`), not from the VM background-task hook. Scans therefore continue during a blocking I2C transfer such as an OLED refresh. The main loop still cannot process events until the blocking call returns; a 10 ms refresh queues about ten scans, well under the 128-event queue. A long block can delay handling and overflow the queue, which the loop resyncs. It does not stop the scanner.
+Why native scanning: encoder contacts are only visible when their row is scanned, so scan cadence limits encoder resolution. `keypad` is native C, so per-scan overhead is low. On RP2040, `keypad_tick()` runs from the 1 kHz supervisor tick alarm, not a VM background hook, so scans continue during blocking I2C such as an OLED refresh. The main loop cannot process events until the call returns; a 10 ms refresh queues about ten scans, under the 128-event queue. Long blocks can overflow the queue; the loop resyncs. The scanner keeps running.
 
 Debounce:
 

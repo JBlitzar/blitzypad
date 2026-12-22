@@ -1,8 +1,4 @@
-"""Logic-level models of the switches, matrix, and quadrature rotaries.
-
-Nothing here imports firmware code. fakes.py connects these models to the
-firmware's board, keypad, and time modules.
-"""
+"""Logic-level models of switches, the matrix, and quadrature rotaries."""
 
 from heapq import heappop, heappush
 
@@ -33,10 +29,7 @@ class Clock:
 
 
 class Switch:
-    def __init__(self, name, row, col):
-        self.name = name
-        self.row = row
-        self.col = col
+    def __init__(self):
         self.closed = False
 
 
@@ -52,10 +45,9 @@ class World:
     def add_switch(self, name, row, col):
         if name in self.switches:
             raise ValueError(f"duplicate switch {name}")
-        switch = Switch(name, row, col)
+        switch = Switch()
         self.switches[name] = switch
         self.positions.setdefault((row, col), []).append(switch)
-        return switch
 
     def connected(self, row, col):
         return any(switch.closed for switch in self.positions.get((row, col), ()))
