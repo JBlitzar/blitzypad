@@ -1,0 +1,3 @@
+/PCB/Blitzypad-backups
+*.lck
+/firmware/__pycache__
