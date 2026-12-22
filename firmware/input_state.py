@@ -2,8 +2,7 @@ from ticks import ticks_diff
 
 
 class DebouncedContact:
-    def __init__(self, name, debounce_ms):
-        self.name = name
+    def __init__(self, debounce_ms):
         self.debounce_ms = debounce_ms
         self.raw = False
         self.stable = False

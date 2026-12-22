@@ -48,7 +48,7 @@ class App:
         self.mode_index = 0
         self.active = {}
         self.contacts = {
-            name: DebouncedContact(name, KEY_DEBOUNCE_MS)
+            name: DebouncedContact(KEY_DEBOUNCE_MS)
             for name in KEY_NAMES + PUSH_NAMES
         }
         self.encoder_raw = {name: [0, 0] for name, _, _ in ENCODERS}
@@ -61,14 +61,14 @@ class App:
         self.chord_start = None
         self.chord_fired = False
         self.event = Event()
-        self._seed()
+        self._sync_inputs()
         self.ui.set_mode(self.mode)
 
     @property
     def mode(self):
         return MODES[self.mode_index]
 
-    def _seed(self):
+    def _sync_inputs(self):
         now = ticks_ms()
         self.matrix.events.clear()
         self.matrix.reset()
@@ -81,8 +81,6 @@ class App:
             else:
                 enc, index = ENC_INDEX[name]
                 self.encoder_raw[enc][index] = 1 if self.event.pressed else 0
-        for contact in self.contacts.values():
-            contact.seed(contact.raw, now)
         for enc_name, _, _ in ENCODERS:
             self.decoders[enc_name].reset(*self.encoder_raw[enc_name])
         for name in PUSH_NAMES:
@@ -167,25 +165,10 @@ class App:
         for action in self.active.values():
             action.release(self.hid)
         self.active.clear()
-        for name in PUSH_NAMES:
-            self.push_down_at[name] = None
         self.suppress_pushes = False
         self.chord_start = None
         self.chord_fired = False
-        self.matrix.events.clear()
-        self.matrix.reset()
-        now = ticks_ms()
-        while self.matrix.events.get_into(self.event):
-            name = LOGICAL[self.event.key_number]
-            if name is None:
-                continue
-            if name in self.contacts:
-                self.contacts[name].seed(self.event.pressed, now)
-            else:
-                enc, index = ENC_INDEX[name]
-                self.encoder_raw[enc][index] = 1 if self.event.pressed else 0
-        for enc_name, _, _ in ENCODERS:
-            self.decoders[enc_name].reset(*self.encoder_raw[enc_name])
+        self._sync_inputs()
 
     def run(self):
         while True:

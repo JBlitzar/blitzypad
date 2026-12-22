@@ -29,7 +29,7 @@ def test_encoder_bounce_cancels():
 
 
 def test_debounce_slow_press():
-    contact = DebouncedContact("K0", 8)
+    contact = DebouncedContact(8)
     assert contact.update(0, True) is None
     assert contact.advance(7) is None
     assert contact.advance(8) is True
@@ -40,7 +40,7 @@ def test_debounce_slow_press():
 
 
 def test_debounce_queued_tap_survives():
-    contact = DebouncedContact("K0", 8)
+    contact = DebouncedContact(8)
     assert contact.update(0, True) is None
     assert contact.update(10, False) is True
     assert contact.advance(17) is None
@@ -48,7 +48,7 @@ def test_debounce_queued_tap_survives():
 
 
 def test_debounce_fast_tap_filtered():
-    contact = DebouncedContact("K0", 8)
+    contact = DebouncedContact(8)
     assert contact.update(0, True) is None
     assert contact.update(5, False) is None
     assert contact.advance(20) is None

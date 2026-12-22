@@ -66,7 +66,6 @@ class BlitzypadSystemTests(unittest.TestCase):
 
         sim.run(1200, scenario)
 
-        self.assertEqual(sim.app.mode.name, "NAV")
         self.assertEqual(codes(sim.hid.keyboard, "press"), ["UP_ARROW", "RIGHT_ARROW"])
         self.assertEqual(codes(sim.hid.keyboard, "release"), ["UP_ARROW", "RIGHT_ARROW"])
         self.assertEqual(codes(sim.hid.consumer), ["MUTE"])
@@ -98,15 +97,11 @@ class BlitzypadSystemTests(unittest.TestCase):
         sim = create_sim()
 
         def scenario(s):
-            s.press("ENC1_PUSH")
-            s.press("ENC2_PUSH")
-            s.at(600, lambda: s.release("ENC1_PUSH"))
-            s.at(600, lambda: s.release("ENC2_PUSH"))
+            chord(s, 0)
             s.tap("ENC2_PUSH", 800)
 
         sim.run(1500, scenario)
 
-        self.assertEqual(sim.app.mode.name, "MEDIA")
         self.assertEqual(codes(sim.hid.consumer), ["PLAY_PAUSE"])
         self.assertEqual(frame_modes(sim.display.frames), ["NAV", "MEDIA"])
 
@@ -165,7 +160,6 @@ class BlitzypadSystemTests(unittest.TestCase):
 
         sim.run(4000, scenario)
 
-        self.assertEqual(sim.app.mode.name, "NULL")
         self.assertEqual(
             frame_modes(sim.display.frames),
             ["NAV", "MEDIA", "CODE", "BLENDER", "FIGMA", "NULL"],

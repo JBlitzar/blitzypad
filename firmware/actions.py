@@ -19,7 +19,8 @@ class Action:
         pass
 
     def trigger(self, hid):
-        pass
+        self.press(hid)
+        self.release(hid)
 
 
 class KeyAction(Action):
@@ -30,10 +31,6 @@ class KeyAction(Action):
         hid.keyboard.press(self.keycode)
 
     def release(self, hid):
-        hid.keyboard.release(self.keycode)
-
-    def trigger(self, hid):
-        hid.keyboard.press(self.keycode)
         hid.keyboard.release(self.keycode)
 
 
@@ -48,10 +45,6 @@ class ShortcutAction(Action):
     def release(self, hid):
         for keycode in reversed(self.keycodes):
             hid.keyboard.release(keycode)
-
-    def trigger(self, hid):
-        self.press(hid)
-        self.release(hid)
 
 
 class ConsumerAction(Action):
